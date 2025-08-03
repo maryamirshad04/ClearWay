@@ -151,7 +151,7 @@ def get_routes():
         url = f"https://api.mapbox.com/directions/v5/mapbox/driving/{coordinates}"
         params = {
             "access_token": MAPBOX_TOKEN,
-            "alternatives": "true",   # Get all possible routes
+            "alternatives": "true",
             "geometries": "geojson",
             "overview": "full",
             "steps": "true",
@@ -173,24 +173,37 @@ def get_routes():
         routes_output = []
         for idx, route in enumerate(routes_data):
             steps = []
+            path_coordinates = []
+            
+            # Extract all coordinates from the route geometry
+            if 'geometry' in route and 'coordinates' in route['geometry']:
+                path_coordinates = route['geometry']['coordinates']
+            
+            # Process steps/instructions
             for leg in route["legs"]:
                 for step in leg["steps"]:
-                    steps.append(step["maneuver"]["instruction"])
+                    steps.append({
+                        "instruction": step["maneuver"]["instruction"],
+                        "location": {
+                            "longitude": step["maneuver"]["location"][0],
+                            "latitude": step["maneuver"]["location"][1]
+                        },
+                        "distance": step["distance"],
+                        "duration": step["duration"]
+                    })
 
             routes_output.append({
                 "route_number": idx + 1,
                 "distance_km": round(route["distance"] / 1000, 2),
                 "duration_min": round(route["duration"] / 60, 2),
-                "instructions": steps
+                "path_coordinates": path_coordinates,  # All coordinates for the route
+                "steps": steps  # Instructions with their locations
             })
 
         return jsonify({"routes": routes_output})
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-
-
-
 
 # -------------------- Root Route --------------------
 @app.route("/", methods=["GET"])
