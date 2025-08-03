@@ -173,14 +173,15 @@ def get_routes():
         routes_output = []
         for idx, route in enumerate(routes_data):
             total_distance = route["distance"]  # in meters
-            total_points = max(2, int(total_distance / 1000))  # At least 2 points (start+end)
+            # Calculate points every 3km (3000 meters)
+            total_points = max(2, int(total_distance / 3000))  # At least 2 points (start+end)
             
             # Get evenly spaced points along the route
             if 'geometry' in route and 'coordinates' in route['geometry']:
                 all_coords = route['geometry']['coordinates']
                 spaced_coords = []
                 
-                # Calculate indices for evenly spaced points
+                # Calculate indices for evenly spaced points (every 3km)
                 step = max(1, len(all_coords) // total_points)
                 for i in range(0, len(all_coords), step):
                     spaced_coords.append(all_coords[i])
@@ -209,7 +210,7 @@ def get_routes():
                 "route_number": idx + 1,
                 "distance_km": round(route["distance"] / 1000, 2),
                 "duration_min": round(route["duration"] / 60, 2),
-                "path_coordinates": spaced_coords,  # Coordinates every ~1km
+                "path_coordinates": spaced_coords,  # Coordinates every ~3km
                 "steps": steps
             })
 
@@ -217,6 +218,7 @@ def get_routes():
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+    
 # -------------------- Root Route --------------------
 @app.route("/", methods=["GET"])
 def home():
