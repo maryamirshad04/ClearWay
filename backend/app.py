@@ -172,14 +172,27 @@ def get_routes():
 
         routes_output = []
         for idx, route in enumerate(routes_data):
-            steps = []
-            path_coordinates = []
+            total_distance = route["distance"]  # in meters
+            total_points = max(2, int(total_distance / 1000))  # At least 2 points (start+end)
             
-            # Extract all coordinates from the route geometry
+            # Get evenly spaced points along the route
             if 'geometry' in route and 'coordinates' in route['geometry']:
-                path_coordinates = route['geometry']['coordinates']
-            
+                all_coords = route['geometry']['coordinates']
+                spaced_coords = []
+                
+                # Calculate indices for evenly spaced points
+                step = max(1, len(all_coords) // total_points)
+                for i in range(0, len(all_coords), step):
+                    spaced_coords.append(all_coords[i])
+                
+                # Always include the last point
+                if len(spaced_coords) == 0 or spaced_coords[-1] != all_coords[-1]:
+                    spaced_coords.append(all_coords[-1])
+            else:
+                spaced_coords = []
+
             # Process steps/instructions
+            steps = []
             for leg in route["legs"]:
                 for step in leg["steps"]:
                     steps.append({
@@ -196,15 +209,14 @@ def get_routes():
                 "route_number": idx + 1,
                 "distance_km": round(route["distance"] / 1000, 2),
                 "duration_min": round(route["duration"] / 60, 2),
-                "path_coordinates": path_coordinates,  # All coordinates for the route
-                "steps": steps  # Instructions with their locations
+                "path_coordinates": spaced_coords,  # Coordinates every ~1km
+                "steps": steps
             })
 
         return jsonify({"routes": routes_output})
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-
 # -------------------- Root Route --------------------
 @app.route("/", methods=["GET"])
 def home():
