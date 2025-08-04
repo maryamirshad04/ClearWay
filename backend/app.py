@@ -219,6 +219,100 @@ def get_routes():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
     
+    
+#------------------Optimization--------------------
+@app.route("/get-optimal-route", methods=["POST"])
+def get_optimal_route():
+    try:
+        data = request.get_json()
+        from_loc = data.get("from_location")
+        to_loc = data.get("to_location")
+
+        if not from_loc or not to_loc:
+            return jsonify({"error": "Missing input locations"}), 400
+
+        # Get all candidate routes
+        routes_response = requests.post("http://127.0.0.1:5000/get-routes", json={
+            "from_location": from_loc,
+            "to_location": to_loc
+        })
+
+        if routes_response.status_code != 200:
+            return jsonify({"error": "Failed to fetch routes"}), 500
+
+        routes_data = routes_response.json().get("routes", [])
+
+        # ----------------------------
+        # Weight Constants (adjustable)
+        # ----------------------------
+        w_smog = 5
+        w_traffic = 2
+        w_weather = 3
+        w_distance = 1
+
+        # Helper function to assign smog weight
+        def get_smog_weight(level):
+            if level <= 50: return 1
+            if level <= 100: return 2
+            if level <= 150: return 3
+            if level <= 200: return 4
+            if level <= 300: return 5
+            return 6
+
+        # Dummy functions to simulate traffic and weather
+        def get_traffic_delay_weight():
+            return random.choice([0, 1, 2, 3])
+
+        def get_weather_penalty():
+            return random.choice([0, 2, 5, 7, 10])
+
+        scored_routes = []
+
+        for route in routes_data:
+            path = route["path_coordinates"]
+            total_smog_score = 0
+            total_traffic_score = 0
+            total_weather_score = 0
+
+            for lng, lat in path:
+                # Get AQI/smog score
+                aqi_res = requests.get(f"http://localhost:5000/aqi-data?lat={lat}&lng={lng}")
+                if aqi_res.status_code == 200:
+                    smog_level = aqi_res.json().get("smogLevel", 0)
+                    smog_weight = get_smog_weight(smog_level)
+                    total_smog_score += smog_weight
+                else:
+                    total_smog_score += 3  # Neutral value if fail
+
+                total_traffic_score += get_traffic_delay_weight()
+                total_weather_score += get_weather_penalty()
+
+            segment_count = len(path) or 1
+
+            final_score = (
+                (total_smog_score / segment_count) * w_smog +
+                (total_traffic_score / segment_count) * w_traffic +
+                (total_weather_score / segment_count) * w_weather +
+                route["distance_km"] * w_distance
+            )
+
+            # Add score to route and save it
+            route_with_score = {
+                "route": route,
+                "score": round(final_score, 2)
+            }
+            scored_routes.append(route_with_score)
+
+        # Sort routes by ascending score (best first)
+        scored_routes.sort(key=lambda r: r["score"])
+
+        return jsonify({
+            "ranked_routes": scored_routes
+        })
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 # -------------------- Root Route --------------------
 @app.route("/", methods=["GET"])
 def home():
