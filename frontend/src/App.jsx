@@ -42,6 +42,46 @@ function SmogDensityMap() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  //added by ayka --------------
+  const [toCoordinates, setToCoordinates] = useState(null); // For map click
+  const [useCurrentLocation, setUseCurrentLocation] = useState(false);
+
+
+  const handleUseCurrentLocation = () => {
+    setError('');
+    if (!navigator.geolocation) {
+      setError('Geolocation is not supported by your browser');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        setFromLocation(`${latitude},${longitude}`);
+        setUseCurrentLocation(true);
+      },
+      (err) => {
+        console.error(err);
+        setError('Location permission denied.');
+      }
+    );
+  };
+
+  function MapClickHandler({ onMapClick }) {
+    useMap().on('click', (e) => {
+      const { lat, lng } = e.latlng;
+      onMapClick([lat, lng]);
+    });
+    return null;
+  }
+  const handleMapClick = (coords) => {
+    setToCoordinates(coords); // [lat, lng]
+    setToLocation(`${coords[0]},${coords[1]}`); // Update text field too
+  };
+
+
+  //--------------
+
   const fetchCoordinates = async () => {
     const response = await fetch('http://localhost:5000/get-coordinates', {
       method: 'POST',
@@ -64,6 +104,7 @@ function SmogDensityMap() {
     return await response.json();
   };
 
+  ///modified by ayka
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -93,6 +134,7 @@ function SmogDensityMap() {
       setLoading(false);
     }
   };
+  ///////////////////////////////
 
   return (
     <div className="App">
@@ -109,6 +151,16 @@ function SmogDensityMap() {
             placeholder="e.g. Lahore"
             required
           />
+          {/* added by ayka */}
+          <button
+            type="button"
+            onClick={() => handleUseCurrentLocation()}
+            className="use-location-btn"
+          >
+            Use My Current Location
+          </button>
+          {/* ---------------------------- */}
+
         </div>
         <div className="input-group">
           <label>To Location:</label>
@@ -119,7 +171,9 @@ function SmogDensityMap() {
             placeholder="e.g. Karachi"
             required
           />
+          
         </div>
+        <p>enter name or click on map to select destination</p>
         <button type="submit" disabled={loading}>
           {loading ? 'Loading...' : 'Get Smog Data'}
         </button>
@@ -134,13 +188,20 @@ function SmogDensityMap() {
         />
         <HeatmapLayer data={heatmapData} />
         {heatmapData.map((point, idx) => (
+
           <Marker key={idx} position={[point[0], point[1]]}>
             <Popup>
               <strong>{idx === 0 ? 'From' : 'To'} Location</strong><br />
               Smog Level: {(point[2] * 100).toFixed(1)}%
             </Popup>
           </Marker>
+
         ))}
+
+        {/* added by ayka */}
+        <MapClickHandler onMapClick={handleMapClick} />
+{/* ----------------------- */}
+
       </MapContainer>
 
       {/* Legend */}
