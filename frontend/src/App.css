@@ -1,3 +1,4 @@
+@import "tailwindcss";
 .App {
   text-align: center;
   padding: 20px;
@@ -61,7 +62,7 @@ button:disabled {
 }
 
 .leaflet-container {
-  height: 70vh;
+  height: 100%;
   width: 100%;
   margin: 0 auto;
   border-radius: 8px;
